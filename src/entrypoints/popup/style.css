@@ -1,0 +1,136 @@
+:root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: #172026;
+  background-color: #f7f8f6;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: #f7f8f6;
+}
+
+h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+#app {
+  width: 320px;
+}
+
+main {
+  padding: 18px;
+}
+
+header {
+  margin-bottom: 16px;
+}
+
+.header-row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: #657077;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.status {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  gap: 12px;
+  align-items: start;
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid #dde3df;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.status strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.status p,
+.hint {
+  margin: 4px 0 0;
+  color: #657077;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #c1c8c3;
+}
+
+.status-dot.ready {
+  background: #FF4438;
+}
+
+button {
+  border-radius: 8px;
+  border: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  color: #ffffff;
+  background-color: #FF4438;
+  cursor: pointer;
+  transition: background-color 160ms ease, opacity 160ms ease;
+}
+
+button:hover {
+  background-color: #FF4438;
+}
+
+.button-secondary {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 32px;
+  padding: 0 10px;
+  color: #172026;
+  background: #ffffff;
+  border: 1px solid #dde3df;
+}
+
+.button-secondary:hover {
+  background: #eef2ef;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+button:focus,
+button:focus-visible {
+  outline: 3px solid #fa9992;
+  outline-offset: 2px;
+}
