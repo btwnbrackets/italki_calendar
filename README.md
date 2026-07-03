@@ -5,8 +5,12 @@
 
 [![Get for Firefox](https://img.shields.io/amo/v/italki-calendar-exporter?logo=Firefox&style=for-the-badge&color=orange&label=get%20for%20firefox)](https://addons.mozilla.org/en-US/firefox/addon/italki-calendar-exporter/)
 
+![video](assets/v2_video.gif)
 
-![captured, ready to download](assets/ready.png)
+
+![captured, ready to download or filter](assets/v2_ready.png)
+![filter](assets/v2_filter.png)
+![download](assets/v2_download.png)
 
 
 Browser extension that captures past italki lesson data from the italki calendar and exports it as an `.ics` calendar file.
@@ -15,6 +19,8 @@ Browser extension that captures past italki lesson data from the italki calendar
 ## Features
 
 - Captures lesson data while you browse the italki calendar
+- Allows filtering lessons by date, language, or teacher
+- Selection and deselection of lessons
 - Saves captured lessons locally inside the extension
 - Exports captured lessons to an `.ics` file
 - Lets you reset saved captures from the popup
@@ -24,7 +30,7 @@ Browser extension that captures past italki lesson data from the italki calendar
 1. Open the italki calendar page.
 2. Scroll or change date ranges so lessons load.
 3. The extension captures the loaded lesson data and stores it locally.
-4. Open the popup and choose `Download ICS`.
+4. Open the popup, filter/select as desired, and choose `Download ICS`.
 
 ## Development
 

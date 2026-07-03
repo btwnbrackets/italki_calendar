@@ -6,7 +6,7 @@ export default defineConfig({
   manifest: {
     name: 'italki Lesson Calendar Exporter',
     description: 'Export captured italki past lessons as an ICS calendar file.',
-    version: '1.0.0',
+    version: '2.0.0',
     permissions: ['downloads', 'storage'],
     host_permissions: ['https://*.italki.com/*', 'https://api.italki.com/*'],
     homepage_url: 'https://github.com/btwnbrackets/italki_calendar',

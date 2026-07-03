@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 .output
+.agents
 stats.html
 stats-*.json
 .wxt

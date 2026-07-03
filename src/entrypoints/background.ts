@@ -1,3 +1,26 @@
+import {
+  getLessonCourseTitle,
+  getLessonEndValue,
+  getLessonKey,
+  getLessonLanguage,
+  getLessonStartValue,
+  getLessonTeacher,
+  safeFormatDateUtc,
+  sortLessonsByStart,
+  summarizeLesson,
+} from '../shared/lessons';
+
+type LessonRecord = Record<string, unknown>;
+
+type LessonStore = {
+  lessonsById: Record<string, LessonRecord>;
+  lastCapturedAt: string | null;
+  lastAddedCount: number;
+  lastSeenCount: number;
+};
+
+const lessonStoreKey = 'italkiLessonStore';
+
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === 'CALENDAR_LESSONS_CAPTURED') {
@@ -20,8 +43,21 @@ export default defineBackground(() => {
       return true;
     }
 
+    if (message?.type === 'GET_CAPTURED_LESSONS') {
+      getLessonStore().then((store) => {
+        const lessons = Object.values(store.lessonsById).sort(sortLessonsByStart).map(summarizeLesson);
+
+        sendResponse({
+          ok: true,
+          lessons,
+          count: lessons.length,
+        });
+      });
+      return true;
+    }
+
     if (message?.type === 'BUILD_ICS') {
-      buildIcsResponse()
+      buildIcsResponse(Array.isArray(message.lessonIds) ? message.lessonIds : undefined)
         .then(sendResponse)
         .catch((error) => {
           sendResponse({ ok: false, error: error instanceof Error ? error.message : 'ICS generation failed.' });
@@ -41,17 +77,6 @@ export default defineBackground(() => {
     }
   });
 });
-
-type LessonStore = {
-  lessonsById: Record<string, Lesson>;
-  lastCapturedAt: string | null;
-  lastAddedCount: number;
-  lastSeenCount: number;
-};
-
-type Lesson = Record<string, unknown>;
-
-const lessonStoreKey = 'italkiLessonStore';
 
 async function saveLessons(payload: unknown, capturedAt: string) {
   const capturedLessons = extractLessons(payload);
@@ -93,21 +118,28 @@ async function getLessonStore(): Promise<LessonStore> {
   };
 }
 
-async function buildIcsResponse() {
+async function buildIcsResponse(lessonIds?: string[]) {
   const store = await getLessonStore();
-  const lessons = Object.values(store.lessonsById);
+  const allLessons = Object.values(store.lessonsById);
 
-  if (lessons.length === 0) {
+  if (allLessons.length === 0) {
     return { ok: false, error: 'No captured lessons yet.' };
   }
 
-  const icsText = buildIcs(lessons);
+  const filteredLessons = filterLessonsByIds(allLessons, lessonIds);
+
+  if (filteredLessons.length === 0) {
+    return { ok: false, error: 'No lessons matched the current selection.' };
+  }
+
+  const icsText = buildIcs(filteredLessons);
   const date = new Date().toISOString().slice(0, 10);
+  const suffix = lessonIds && lessonIds.length !== allLessons.length ? `-${filteredLessons.length}` : '';
 
   return {
     ok: true,
-    count: lessons.length,
-    filename: `italki-lessons-${date}.ics`,
+    count: filteredLessons.length,
+    filename: `italki-lessons-${date}${suffix}.ics`,
     icsText,
   };
 }
@@ -123,7 +155,7 @@ async function resetLessonStore() {
   });
 }
 
-function extractLessons(payload: unknown): Lesson[] {
+function extractLessons(payload: unknown): LessonRecord[] {
   const directCandidates = [
     getPath(payload, ['data', 'lessons']),
     getPath(payload, ['data', 'list']),
@@ -148,7 +180,7 @@ function getPath(value: unknown, path: string[]) {
   }, value);
 }
 
-function findFirstLessonArray(value: unknown, depth = 0): Lesson[] | null {
+function findFirstLessonArray(value: unknown, depth = 0): LessonRecord[] | null {
   if (depth > 6 || !value || typeof value !== 'object') return null;
   if (isLessonArray(value)) return value;
 
@@ -160,7 +192,7 @@ function findFirstLessonArray(value: unknown, depth = 0): Lesson[] | null {
   return null;
 }
 
-function isLessonArray(value: unknown): value is Lesson[] {
+function isLessonArray(value: unknown): value is LessonRecord[] {
   if (!Array.isArray(value) || value.length === 0) return false;
   return value.every((item) => item && typeof item === 'object') && value.some(hasLessonLikeFields);
 }
@@ -172,8 +204,15 @@ function hasLessonLikeFields(value: unknown) {
   return keys.some((key) => key.includes('lesson') || key.includes('teacher') || key.includes('start'));
 }
 
-function buildIcs(lessons: Lesson[]) {
-  const sortedLessons = [...lessons].sort(compareLessonsByStart);
+function filterLessonsByIds(lessons: LessonRecord[], lessonIds?: string[]) {
+  if (!lessonIds || lessonIds.length === 0) return lessons;
+
+  const selectedIds = new Set(lessonIds);
+  return lessons.filter((lesson) => selectedIds.has(getLessonKey(lesson)));
+}
+
+function buildIcs(lessons: LessonRecord[]) {
+  const sortedLessons = [...lessons].sort(sortLessonsByStart);
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -183,42 +222,13 @@ function buildIcs(lessons: Lesson[]) {
   ];
 
   for (const lesson of sortedLessons) {
-    const start = firstString(lesson, [
-      'session_start_time',
-      'start_time',
-      'startTime',
-      'start_at',
-      'startAt',
-      'lesson_time',
-      'lessonTime',
-      'begin_time',
-      'beginTime',
-      'datetime',
-      'date',
-    ]);
-    const end = firstString(lesson, [
-      'session_end_time',
-      'end_time',
-      'endTime',
-      'end_at',
-      'endAt',
-      'finish_time',
-      'finishTime',
-    ]);
+    const start = getLessonStartValue(lesson);
+    const end = getLessonEndValue(lesson);
 
     if (!start) continue;
 
-    const teacher =
-      firstString(lesson, ['teacher_nickname']) ||
-      firstString(lesson, ['teacher_name', 'teacherName', 'tutor_name', 'tutorName']) ||
-      nestedString(lesson, ['teacher', 'nickname']) ||
-      nestedString(lesson, ['teacher', 'name']) ||
-      nestedString(lesson, ['tutor', 'name']) ||
-      'Teacher';
-    const language =
-      firstString(lesson, ['session_language']) ||
-      firstString(lesson, ['language_name', 'languageName', 'language']) ||
-      nestedString(lesson, ['language', 'name']);
+    const teacher = getLessonTeacher(lesson);
+    const language = getLessonLanguage(lesson);
     const id = getLessonKey(lesson);
     const title = `italki Lesson: ${language || 'lesson'} - ${teacher}`;
     const startUtc = safeFormatDateUtc(start);
@@ -244,76 +254,9 @@ function buildIcs(lessons: Lesson[]) {
   return lines.join('\r\n');
 }
 
-function firstString(record: Lesson, keys: string[]) {
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === 'string' && value.trim()) return value;
-    if (typeof value === 'number') return String(value);
-  }
-
-  return '';
-}
-
-function getLessonKey(lesson: Lesson) {
-  return firstString(lesson, [
-    'id',
-    'session_id',
-    'lesson_id',
-    'lessonId',
-    'order_id',
-    'orderId',
-    'reservation_id',
-    'reservationId',
-    'booking_id',
-    'bookingId',
-  ]) || stableLessonId(lesson);
-}
-
-function compareLessonsByStart(left: Lesson, right: Lesson) {
-  return getLessonStartTime(left) - getLessonStartTime(right);
-}
-
-function getLessonStartTime(lesson: Lesson) {
-  const start = firstString(lesson, [
-    'session_start_time',
-    'start_time',
-    'startTime',
-    'start_at',
-    'startAt',
-    'lesson_time',
-    'lessonTime',
-    'begin_time',
-    'beginTime',
-    'datetime',
-    'date',
-  ]);
-
-  return getDateTimestamp(start) ?? 0;
-}
-
-function nestedString(record: Lesson, path: string[]) {
-  const value = getPath(record, path);
-  if (typeof value === 'string' && value.trim()) return value;
-  if (typeof value === 'number') return String(value);
-  return '';
-}
-
-function stableLessonId(lesson: Lesson) {
-  const raw = JSON.stringify(lesson);
-  let hash = 0;
-
-  for (let index = 0; index < raw.length; index += 1) {
-    hash = (hash * 31 + raw.charCodeAt(index)) >>> 0;
-  }
-
-  return `lesson-${hash.toString(16)}`;
-}
-
-function buildDescription(lesson: Lesson, teacher: string, language: string) {
+function buildDescription(lesson: LessonRecord, teacher: string, language: string) {
   const sessionId = getLessonKey(lesson);
-  const courseTitle =
-    firstString(lesson, ['course_title', 'courseTitle', 'lesson_type', 'lessonType', 'title']) ||
-    nestedString(lesson, ['lesson', 'title']);
+  const courseTitle = getLessonCourseTitle(lesson);
   const teacherId = firstString(lesson, ['teacher_id', 'teacherId']);
   const teacherUrl = teacherId ? `https://www.italki.com/teacher/${teacherId}` : '';
   const classroom = firstString(lesson, ['im_type', 'classroom']);
@@ -332,42 +275,24 @@ function buildDescription(lesson: Lesson, teacher: string, language: string) {
   return parts.join('\n');
 }
 
-function formatDateUtc(value: string) {
-  const date = parseDate(value);
+function firstString(record: LessonRecord, keys: string[]) {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value;
+    if (typeof value === 'number') return String(value);
+  }
 
-  if (!date) {
+  return '';
+}
+
+function formatDateUtc(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
     throw new Error(`Invalid lesson date: ${value}`);
   }
 
   return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-}
-
-function getDateTimestamp(value: string) {
-  return parseDate(value)?.getTime() ?? null;
-}
-
-function parseDate(value: string) {
-  const numericValue = Number(value);
-  const date =
-    /^\d+$/.test(value) && value.length <= 10
-      ? new Date(numericValue * 1000)
-      : /^\d+$/.test(value)
-        ? new Date(numericValue)
-        : new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  return date;
-}
-
-function safeFormatDateUtc(value: string) {
-  try {
-    return formatDateUtc(value);
-  } catch {
-    return '';
-  }
 }
 
 function escapeIcs(value = '') {
