@@ -8,9 +8,9 @@
 ![video](assets/v2_video.gif)
 
 
-![captured, ready to download or filter](assets/v2_ready.png)
-![filter](assets/v2_filter.png)
-![download](assets/v2_download.png)
+Capture                    |  Filter                   | Download
+:-------------------------:|:-------------------------:|:-------------------------:
+![captured, ready to download or filter](assets/v2_ready.png)  |  ![filter](assets/v2_filter.png) | ![download](assets/v2_download.png)
 
 
 Browser extension that captures past italki lesson data from the italki calendar and exports it as an `.ics` calendar file.
